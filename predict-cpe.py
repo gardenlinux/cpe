@@ -1,13 +1,15 @@
 """CPE.
 
 Usage:
-  predict-cpe.py [-p | --print] [-o] <RELEASE> [--repo=gardenlinux/gardenlinux]
+  predict-cpe.py [-p | --print] [-o] <RELEASE> [--repo=gardenlinux/gardenlinux] [--cpe-edition=sci]
   predict-cpe.py (-h | --help)
   predict-cpe.py --version
 
 Options:
-  -h --help     Show this screen.
-  --version     Show version.
+  -h --help         Show this screen.
+  --version         Show version.
+  [--repo=]         Select github repository as target release page.
+  [--cpe-edition=]  Set the edition field of the CPE format.
 """
 
 
@@ -45,7 +47,7 @@ def write_to_disk(new_release, new_cpe, overwrite):
 
 
 
-def rewrite_CPE(old_release_cpe, new_release, gh_release, repo_url):
+def rewrite_CPE(old_release_cpe, new_release, gh_release, repo_url, cpe_edition):
     """
     This function will take a vaild CPE entry and rewrites its entry to representation of the new
     release.
@@ -56,6 +58,9 @@ def rewrite_CPE(old_release_cpe, new_release, gh_release, repo_url):
 
     # Replace the local entry with the new one 
     old_release_cpe.cpeName = old_release_cpe.cpeName.replace(release, new_release)
+    if cpe_edition:
+        old_release_cpe.cpeName = old_release_cpe.cpeName.replace("*:*",f"*:{cpe_edition}",1)
+    
     old_release_cpe.cpeNameId = ''
     old_release_cpe.created = gh_release.created_at.isoformat()
     old_release_cpe.lastModified = gh_release.created_at.isoformat()
@@ -65,6 +70,8 @@ def rewrite_CPE(old_release_cpe, new_release, gh_release, repo_url):
     #old_release_cpe.refs[2].ref =  old_release_cpe.refs[2].ref.replace(release, new_release)
     old_release_cpe.refs = []
     old_release_cpe.refs.append({'ref':f"https://github.com/{repo_url}/releases/tag/{new_release}",'type': 'Version'})
+    if cpe_edition:
+        old_release_cpe.edition=cpe_edition
 
     return old_release_cpe
 
@@ -108,7 +115,8 @@ if __name__ == "__main__":
             # ToDo: Write a function that validates that this is a vaild GH release.
             
             gh_release = get_gh_release(repo, new_release)
-            new_cpe = rewrite_CPE(CPEs[-1], gh_release.name, gh_release, repo_url)
+            new_cpe = rewrite_CPE(CPEs[-1], gh_release.name, gh_release, repo_url, arguments['--cpe-edition'])
+
             if arguments['-p'] or arguments['--print']:
               print(str(new_cpe).replace("'","\"").replace('False','false'))
             write_to_disk(new_release, new_cpe, arguments['-o'])
