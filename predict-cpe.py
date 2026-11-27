@@ -1,7 +1,7 @@
 """CPE.
 
 Usage:
-  predict-cpe.py [-p | --print] [-o] <RELEASE>
+  predict-cpe.py [-p | --print] [-o] <RELEASE> [--repo=gardenlinux/gardenlinux]
   predict-cpe.py (-h | --help)
   predict-cpe.py --version
 
@@ -25,6 +25,7 @@ from sys import exit
 from requests.exceptions import ReadTimeout, HTTPError
 
 
+
 def write_to_disk(new_release, new_cpe, overwrite):
   # ToDo:
   # Right now we write this into a file, we should upload this to GH instead then.
@@ -44,7 +45,7 @@ def write_to_disk(new_release, new_cpe, overwrite):
 
 
 
-def rewrite_CPE(old_release_cpe, new_release, gh_release):
+def rewrite_CPE(old_release_cpe, new_release, gh_release, repo_url):
     """
     This function will take a vaild CPE entry and rewrites its entry to representation of the new
     release.
@@ -63,7 +64,7 @@ def rewrite_CPE(old_release_cpe, new_release, gh_release):
     # NIST is inconsistent.
     #old_release_cpe.refs[2].ref =  old_release_cpe.refs[2].ref.replace(release, new_release)
     old_release_cpe.refs = []
-    old_release_cpe.refs.append({'ref':f"https://github.com/gardenlinux/gardenlinux/releases/tag/{new_release}",'type': 'Version'})
+    old_release_cpe.refs.append({'ref':f"https://github.com/{repo_url}/releases/tag/{new_release}",'type': 'Version'})
 
     return old_release_cpe
 
@@ -71,7 +72,7 @@ def rewrite_CPE(old_release_cpe, new_release, gh_release):
 def get_gh_release(gh_repo, release):
     gh_releases = gh_repo.get_releases()
     for gh_release in gh_releases:
-        if gh_release.title == arguments['<RELEASE>']:
+        if gh_release.name == arguments['<RELEASE>']:
             return gh_release
     return None
 
@@ -80,8 +81,17 @@ def get_gh_release(gh_repo, release):
 if __name__ == "__main__":
     arguments = docopt(__doc__, version="Get CVES 0.1")
 
+    g = Github()
     match arguments:
         case {'<RELEASE>': new_release}:
+
+            if arguments['--repo']:
+                repo_url = arguments['--repo']
+            else:
+                repo_url = "gardenlinux/gardenlinux"
+
+            repo = g.get_repo(repo_url)
+
             print("Trying to talk to nvd...")
             try:
               CPEs = nvdlib.searchCPE(keywordSearch='gardenlinux')
@@ -94,12 +104,11 @@ if __name__ == "__main__":
 
             print("Got the CVE objects")
 
-            g = Github()
-            repo = g.get_repo("gardenlinux/gardenlinux")
+
             # ToDo: Write a function that validates that this is a vaild GH release.
             
             gh_release = get_gh_release(repo, new_release)
-            new_cpe = rewrite_CPE(CPEs[-1], gh_release.title, gh_release)
+            new_cpe = rewrite_CPE(CPEs[-1], gh_release.name, gh_release, repo_url)
             if arguments['-p'] or arguments['--print']:
               print(str(new_cpe).replace("'","\"").replace('False','false'))
             write_to_disk(new_release, new_cpe, arguments['-o'])
