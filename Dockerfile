@@ -1,7 +1,8 @@
 FROM ghcr.io/gardenlinux/gardenlinux:latest
-RUN apt update
-RUN DEBIAN_FRONTEND=noninteractive apt install python3-pip -y
-RUN python3 -m pip install nvdlib pygithub docopt --break-system-packages
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+RUN python3 -m pip install --no-cache-dir nvdlib pygithub docopt --break-system-packages
 COPY glrd.py /
 COPY predict-cpe.py /
 ENTRYPOINT ["python3", "/predict-cpe.py"]
