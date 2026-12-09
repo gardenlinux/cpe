@@ -20,8 +20,8 @@ from docopt import docopt
 
 from glrd import *
 
-from github import Github
-from os import mkdir,access, F_OK
+from github import Auth, Github
+from os import mkdir,access, F_OK, environ
 from sys import exit
 
 from requests.exceptions import ReadTimeout, HTTPError
@@ -79,7 +79,7 @@ def rewrite_CPE(old_release_cpe, new_release, gh_release, repo_url, cpe_edition)
 def get_gh_release(gh_repo, release):
     gh_releases = gh_repo.get_releases()
     for gh_release in gh_releases:
-        if gh_release.name == arguments['<RELEASE>']:
+        if gh_release.tag_name == release:
             return gh_release
     return None
 
@@ -88,7 +88,8 @@ def get_gh_release(gh_repo, release):
 if __name__ == "__main__":
     arguments = docopt(__doc__, version="Get CVES 0.1")
 
-    g = Github()
+    token = environ.get("GH_TOKEN") or environ.get("GITHUB_TOKEN")
+    g = Github(auth=Auth.Token(token)) if token else Github()
     match arguments:
         case {'<RELEASE>': new_release}:
 
@@ -98,6 +99,13 @@ if __name__ == "__main__":
                 repo_url = "gardenlinux/gardenlinux"
 
             repo = g.get_repo(repo_url)
+            gh_release = get_gh_release(repo, new_release)
+            if gh_release is None:
+                exit(
+                    f"Release tag {new_release!r} not found in {repo_url}. "
+                    "If it is a draft, set GH_TOKEN or GITHUB_TOKEN to a token "
+                    "with access to draft releases in this repository."
+                )
 
             print("Trying to talk to nvd...")
             try:
@@ -112,10 +120,7 @@ if __name__ == "__main__":
             print("Got the CVE objects")
 
 
-            # ToDo: Write a function that validates that this is a vaild GH release.
-            
-            gh_release = get_gh_release(repo, new_release)
-            new_cpe = rewrite_CPE(CPEs[-1], gh_release.name, gh_release, repo_url, arguments['--cpe-edition'])
+            new_cpe = rewrite_CPE(CPEs[-1], gh_release.tag_name, gh_release, repo_url, arguments['--cpe-edition'])
 
             if arguments['-p'] or arguments['--print']:
               print(str(new_cpe).replace("'","\"").replace('False','false'))
